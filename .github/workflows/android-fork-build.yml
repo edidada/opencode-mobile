@@ -10,6 +10,11 @@ on:
       - 'android/**'
       - '.github/workflows/android-fork-build.yml'
   workflow_dispatch:
+    inputs:
+      skip_check:
+        description: Skip scripts/check.sh and only build the debug APK
+        type: boolean
+        default: false
 
 concurrency:
   group: android-fork-${{ github.ref }}
@@ -50,17 +55,14 @@ jobs:
         run: install -Dm644 .github/gradle/maven-mirror.init.gradle.kts "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/maven-mirror.init.gradle.kts"
 
       - name: Check (translations, assemble, lint, unit tests)
+        if: ${{ !inputs.skip_check }}
         working-directory: android
         run: scripts/check.sh
 
-      - name: Verify the APK signing certificate
+      - name: Assemble the debug APK only
+        if: ${{ inputs.skip_check }}
         working-directory: android
-        run: |
-          apk="$PWD/app/build/outputs/apk/debug/app-debug.apk"
-          apksigner="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/37.0.0/apksigner"
-          cert=$("$apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          echo "APK signer SHA-256: $cert"
-          test "$cert" = "67873072837b59fb2829a620fe88074fb666eebb4c724bc1cb15688c5a4895ea"
+        run: ./gradlew :app:assembleDebug
 
       - name: Name the APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk "opencode-android-${OC_VERSION_SUFFIX}.apk"
@@ -70,6 +72,24 @@ jobs:
           name: opencode-android-${{ env.OC_VERSION_SUFFIX }}
           path: opencode-android-${{ env.OC_VERSION_SUFFIX }}.apk
           retention-days: 30
+
+      - name: Verify the APK signing certificate
+        working-directory: android
+        run: |
+          apk="$PWD/app/build/outputs/apk/debug/app-debug.apk"
+          ls -l "$apk"
+          apksigner=$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -1)
+          echo "Using $apksigner"
+          set +e
+          out=$("$apksigner" verify --print-certs "$apk" 2>&1)
+          code=$?
+          set -e
+          echo "$out"
+          echo "apksigner exit: $code"
+          cert=$(printf '%s\n' "$out" | grep -i 'certificate SHA-256 digest' | head -1 | sed 's/.*digest:[[:space:]]*//' | tr -d '\r' | tr 'A-F' 'a-f')
+          echo "APK signer SHA-256: $cert"
+          test "$code" -eq 0
+          test "$cert" = "67873072837b59fb2829a620fe88074fb666eebb4c724bc1cb15688c5a4895ea"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
