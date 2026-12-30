@@ -11,6 +11,7 @@ captures/
 # Local config and secrets
 local.properties
 *.keystore
+!debug.keystore
 *.jks
 google-services.json
 secrets.properties

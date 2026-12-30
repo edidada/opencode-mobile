@@ -23,6 +23,16 @@ android {
             ?: ("0.1.0" + (providers.environmentVariable("OC_VERSION_SUFFIX").orNull?.let { "-$it" } ?: ""))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // Same debug key in every build: a test APK installs over the previous one, and matches the
+    // fixed keystore the fork's CI signs with.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     // The release bundle is built unsigned; android-release.yml signs it with the Play upload key.
     buildTypes {
         debug {
