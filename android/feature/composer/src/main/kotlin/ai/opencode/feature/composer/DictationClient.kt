@@ -626,10 +626,10 @@ private fun normalizeDictationLanguage(language: String): String = when (languag
 private fun languageOfDictationTag(tag: String): String = tag.substringBefore('-').substringBefore('_').lowercase()
 
 private fun scriptOfDictationTag(tag: String): String =
-    tag.split('-', '_').firstOrNull { it.length == 4 && it.all(Char::isLetter) } ?: ""
+    tag.split('-', '_').drop(1).firstOrNull { it.length == 4 && it.all(Char::isLetter) } ?: ""
 
 private fun regionOfDictationTag(tag: String): String =
-    tag.split('-', '_').firstOrNull { (it.length == 2 && it.all(Char::isLetter)) || (it.length == 3 && it.all(Char::isDigit)) } ?: ""
+    tag.split('-', '_').drop(1).firstOrNull { (it.length == 2 && it.all(Char::isLetter)) || (it.length == 3 && it.all(Char::isDigit)) } ?: ""
 
 /** The service can retain the listener after destroy(). Detach the waiting press even if it never calls back. */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
